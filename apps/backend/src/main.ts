@@ -14,6 +14,8 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
   app.useGlobalPipes(new StandardSchemaValidationPipe());
 
-  await app.listen(process.env.PORT ?? 3000);
+  // Bind all interfaces, not just loopback, so devices on the same LAN
+  // (a phone testing the mobile app, for instance) can reach this server.
+  await app.listen(process.env.PORT ?? 3000, '0.0.0.0');
 }
 await bootstrap();
