@@ -1,0 +1,365 @@
+// Nudge — Prisma schema
+// All timestamps are stored in UTC. Each task/user also carries an IANA timezone
+// string so the app can render and schedule reminders in local time.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Connection URL lives in prisma.config.ts (Prisma 7 no longer allows `url` here).
+datasource db {
+  provider = "postgresql"
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Enums
+// ──────────────────────────────────────────────────────────────────────────
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum RecurrenceFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+  HOURLY_INTERVAL
+  CUSTOM
+}
+
+enum ReminderStatus {
+  SCHEDULED
+  SENT
+  CANCELLED
+  SNOOZED
+  FAILED
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum MessageType {
+  TEXT
+  TASK_CARD
+  TASK_LIST
+  CLARIFICATION
+  SUMMARY
+}
+
+enum DevicePlatform {
+  ANDROID
+  IOS
+}
+
+enum SyncEntityType {
+  TASK
+  SUBTASK
+  REMINDER
+  CHAT_MESSAGE
+}
+
+enum SyncOperationType {
+  CREATE
+  UPDATE
+  DELETE
+  COMPLETE
+}
+
+enum SyncStatus {
+  PENDING
+  APPLIED
+  FAILED
+  CONFLICT
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Core identity
+// ──────────────────────────────────────────────────────────────────────────
+
+model User {
+  id           String  @id @default(uuid())
+  email        String  @unique
+  name         String?
+  avatarUrl    String?
+  passwordHash String? // null when the account only uses Google OAuth
+  googleId     String? @unique
+  refreshTokenHash String?
+  timezone     String  @default("UTC")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  preference    UserPreference?
+  tasks         Task[]
+  categories    Category[]
+  conversations ChatConversation[]
+  messages      ChatMessage[]
+  devices       Device[]
+  taskActivities TaskActivity[]
+  notificationLogs NotificationLog[]
+  syncOperations SyncOperation[]
+
+  @@index([email])
+}
+
+model UserPreference {
+  id        String @id @default(uuid())
+  userId    String @unique
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  defaultReminderMinutes Int[]   @default([30, 10, 0])
+  quietHoursStart        String? // "HH:mm", local time
+  quietHoursEnd          String?
+  notificationsEnabled   Boolean @default(true)
+  overdueRemindersEnabled Boolean @default(true)
+  overdueReminderIntervalMinutes Int @default(60)
+  exactAlarmsEnabled     Boolean @default(true)
+  theme                  String  @default("system") // system | light | dark
+  weekStartsOn           Int     @default(0)
+  assistantName          String  @default("Nudge")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Tasks
+// ──────────────────────────────────────────────────────────────────────────
+
+model Category {
+  id        String   @id @default(uuid())
+  userId    String?  // null => system default category available to every user
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  color     String?
+  icon      String?
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  tasks Task[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model RecurrenceRule {
+  id         String               @id @default(uuid())
+  frequency  RecurrenceFrequency
+  interval   Int                  @default(1)
+  byWeekday  Int[]                @default([])
+  byHour     Int[]                @default([])
+  endDate    DateTime?
+  count      Int?
+  occurrencesCreated Int          @default(0)
+  createdAt  DateTime             @default(now())
+
+  tasks Task[]
+}
+
+model Task {
+  id          String       @id @default(uuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title       String
+  description String?
+  categoryId  String?
+  category    Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  priority    TaskPriority @default(MEDIUM)
+  status      TaskStatus   @default(PENDING)
+
+  startAt     DateTime?
+  dueAt       DateTime?
+  timezone    String       @default("UTC")
+  completedAt DateTime?
+  estimatedDuration Int?   // minutes
+
+  sourceMessageId  String?     @unique
+  sourceMessage    ChatMessage? @relation("TaskSourceMessage", fields: [sourceMessageId], references: [id], onDelete: SetNull)
+
+  recurrenceRuleId String?
+  recurrenceRule   RecurrenceRule? @relation(fields: [recurrenceRuleId], references: [id], onDelete: SetNull)
+
+  isPinned       Boolean  @default(false)
+  idempotencyKey String?  @unique
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  subtasks   Subtask[]
+  reminders  Reminder[]
+  activities TaskActivity[]
+
+  @@index([userId, status, deletedAt])
+  @@index([userId, dueAt])
+  @@index([userId, deletedAt, isPinned])
+}
+
+model Subtask {
+  id          String   @id @default(uuid())
+  taskId      String
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  title       String
+  isCompleted Boolean  @default(false)
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([taskId])
+}
+
+model Reminder {
+  id               String         @id @default(uuid())
+  taskId           String
+  task             Task           @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  deviceId         String?
+  device           Device?        @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
+  remindAt         DateTime
+  minutesBeforeDue Int?           // null for "at deadline" or custom one-off reminders
+  status           ReminderStatus @default(SCHEDULED)
+  notificationId   String?        // local OS notification identifier, used to cancel/reschedule
+  snoozeCount      Int            @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([taskId])
+  @@index([remindAt, status])
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Chat
+// ──────────────────────────────────────────────────────────────────────────
+
+model ChatConversation {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String?
+  lastMessageAt DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  messages ChatMessage[]
+
+  @@index([userId, updatedAt])
+}
+
+model ChatMessage {
+  id               String      @id @default(uuid())
+  conversationId   String
+  conversation     ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  role             ChatRole
+  type             MessageType @default(TEXT)
+  content          String
+  metadata         Json?       // extracted operations, task card refs, clarification options, etc.
+
+  clientMessageId  String?     @unique // idempotency key from the client, prevents duplicate sends on retry
+  replyToMessageId String?
+  isEdited         Boolean     @default(false)
+  isDeleted        Boolean     @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sourcedTask Task? @relation("TaskSourceMessage")
+
+  @@index([conversationId, createdAt])
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// Audit / devices / notifications / sync
+// ──────────────────────────────────────────────────────────────────────────
+
+model TaskActivity {
+  id        String   @id @default(uuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  action    String   // CREATED | UPDATED | COMPLETED | RESCHEDULED | DELETED | REMINDER_SET | ...
+  changes   Json?
+  source    String   @default("CHAT") // CHAT | MANUAL | SYSTEM | WIDGET
+
+  createdAt DateTime @default(now())
+
+  @@index([taskId, createdAt])
+}
+
+model Device {
+  id                              String         @id @default(uuid())
+  userId                          String
+  user                            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pushToken                       String?
+  platform                        DevicePlatform @default(ANDROID)
+  deviceName                      String?
+  exactAlarmPermissionGranted     Boolean        @default(false)
+  notificationPermissionGranted   Boolean        @default(false)
+  lastSeenAt                      DateTime?
+  createdAt                       DateTime       @default(now())
+  updatedAt                       DateTime       @updatedAt
+
+  reminders        Reminder[]
+  notificationLogs NotificationLog[]
+
+  @@unique([userId, pushToken])
+}
+
+model NotificationLog {
+  id             String    @id @default(uuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  taskId         String?
+  reminderId     String?
+  deviceId       String?
+  device         Device?   @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  notificationId String?
+  title          String
+  body           String
+  status         String    // SCHEDULED | DELIVERED | FAILED | CANCELLED | ACTIONED
+  actionTaken    String?   // MARK_COMPLETED | SNOOZE_5 | SNOOZE_10 | SNOOZE_30 | RESCHEDULE | OPEN
+  sentAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([taskId])
+}
+
+model SyncOperation {
+  id               String            @id @default(uuid())
+  userId           String
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceId         String?
+  entityType       SyncEntityType
+  entityId         String
+  operationType    SyncOperationType
+  payload          Json
+  idempotencyKey   String            @unique
+  status           SyncStatus        @default(PENDING)
+  errorMessage     String?
+  appliedAt        DateTime?
+  clientTimestamp  DateTime
+  createdAt        DateTime          @default(now())
+
+  @@index([userId, status])
+}

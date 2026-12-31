@@ -1,0 +1,12 @@
+{
+  "name": "nudge",
+  "private": true,
+  "description": "Nudge — AI conversational task manager. apps/backend and apps/mobile are standalone projects, each with their own install (see README.md).",
+  "scripts": {
+    "backend:dev": "npm --prefix apps/backend run start:dev",
+    "mobile:start": "npm --prefix apps/mobile run start",
+    "db:migrate": "npm --prefix apps/backend run prisma:migrate",
+    "db:studio": "npm --prefix apps/backend run prisma:studio",
+    "install:all": "npm --prefix apps/backend install && npm --prefix apps/mobile install"
+  }
+}
