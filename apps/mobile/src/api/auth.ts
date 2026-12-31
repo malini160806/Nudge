@@ -1,6 +1,17 @@
-import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { api } from './client';
 import { tokenStorage } from './tokenStorage';
+
+// See app/auth/login.tsx for why this native module must stay behind a lazy
+// require() rather than a static import — it throws immediately in Expo Go.
+// try/catch (not an environment-flag check) because expo-constants' own
+// executionEnvironment can itself be unpopulated this early in module load —
+// an env check that trusts it can go wrong; catching the actual failure can't.
+let Google: typeof import('@react-native-google-signin/google-signin') | null = null;
+try {
+  Google = require('@react-native-google-signin/google-signin');
+} catch {
+  Google = null;
+}
 
 export interface AuthUser {
   id: string;
@@ -39,7 +50,7 @@ export const authApi = {
       // Best-effort: clears Play Services' remembered account too, so a password
       // user never touches this and a Google user gets the account picker again
       // next time rather than a silent re-sign-in. Never let this block logout.
-      await GoogleSignin.signOut().catch(() => undefined);
+      await Google?.GoogleSignin.signOut().catch(() => undefined);
       await tokenStorage.clear();
     }
   },

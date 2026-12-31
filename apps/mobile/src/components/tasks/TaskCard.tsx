@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { Bell, Check, Clock, MoreHorizontal, Pin } from 'lucide-react-native';
@@ -6,15 +7,16 @@ import type { TaskDto } from '@nudge/shared';
 import { priorityColor, categoryColor } from '../../theme/colors';
 import { formatTaskTime, remainingLabel } from '../../utils/date';
 import { useCompleteTask } from '../../hooks/useTasks';
+import { TaskActionsMenu } from './TaskActionsMenu';
 
 interface TaskCardProps {
   task: TaskDto;
-  onMore?: () => void;
   compact?: boolean;
 }
 
-export function TaskCard({ task, onMore, compact }: TaskCardProps) {
+export function TaskCard({ task, compact }: TaskCardProps) {
   const complete = useCompleteTask();
+  const [menuOpen, setMenuOpen] = useState(false);
   const isDone = task.status === 'COMPLETED';
   const catColor = task.category ? categoryColor[task.category.name] ?? '#128C7E' : '#128C7E';
 
@@ -79,12 +81,12 @@ export function TaskCard({ task, onMore, compact }: TaskCardProps) {
 
       <View className="items-end gap-2">
         <View className="w-2 h-2 rounded-full mt-1.5" style={{ backgroundColor: priorityColor[task.priority] }} />
-        {onMore && (
-          <Pressable onPress={onMore} hitSlop={8}>
-            <MoreHorizontal size={18} color="#74847E" />
-          </Pressable>
-        )}
+        <Pressable onPress={() => setMenuOpen(true)} hitSlop={8}>
+          <MoreHorizontal size={18} color="#74847E" />
+        </Pressable>
       </View>
+
+      <TaskActionsMenu task={task} visible={menuOpen} onClose={() => setMenuOpen(false)} />
     </Pressable>
   );
 }

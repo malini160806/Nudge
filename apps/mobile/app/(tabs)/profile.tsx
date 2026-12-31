@@ -61,7 +61,14 @@ export default function ProfileScreen() {
         <Row
           icon={Bell}
           label="Notifications enabled"
-          right={<Switch value={notificationsGranted} onValueChange={async () => setPermissions(exactAlarmsGranted, await ensureNotificationPermission())} trackColor={{ true: '#128C7E' }} />}
+          right={
+            <Switch
+              value={notificationsGranted}
+              onValueChange={async () => setPermissions(exactAlarmsGranted, await ensureNotificationPermission())}
+              trackColor={{ false: '#D1D5DB', true: '#128C7E' }}
+              thumbColor="#ffffff"
+            />
+          }
         />
         <Row
           icon={AlarmClock}

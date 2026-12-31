@@ -20,7 +20,7 @@ interface TaskFilterBarProps {
 
 export function TaskFilterBar({ value, onChange }: TaskFilterBarProps) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-4 py-2">
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-4 py-2 items-center">
       {FILTERS.map((f) => (
         <Chip key={f.key} label={f.label} active={value === f.key} onPress={() => onChange(f.key)} />
       ))}

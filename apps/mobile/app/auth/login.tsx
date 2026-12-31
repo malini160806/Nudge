@@ -1,18 +1,31 @@
 import { useState } from 'react';
 import { View, Text, TextInput, KeyboardAvoidingView, Platform, Pressable, Alert } from 'react-native';
 import { router } from 'expo-router';
-import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { MessageCircle } from 'lucide-react-native';
 import { authApi } from '../../src/api/auth';
 import { useAuthStore } from '../../src/store/authStore';
 import { Button } from '../../src/components/ui/Button';
+
+// @react-native-google-signin/google-signin is a custom native module — not part
+// of Expo Go's bundled set. Just importing it evaluates a `TurboModuleRegistry
+// .getEnforcing(...)` call that throws immediately when the native module isn't
+// linked, so it must stay behind a lazy require(), never a static import. Guarded
+// with try/catch rather than an environment-flag check: expo-constants'
+// executionEnvironment can itself be unpopulated this early in module load, so
+// trusting it can go wrong in exactly the way catching the real failure can't.
+let Google: typeof import('@react-native-google-signin/google-signin') | null = null;
+try {
+  Google = require('@react-native-google-signin/google-signin');
+} catch {
+  Google = null;
+}
 
 // Only the Web client ID goes here: Play Services resolves which Android
 // OAuth client to use internally from the app's package name + signing
 // certificate (registered in Google Cloud Console), and returns an ID token
 // whose audience is this web client — exactly what the backend verifies
 // against. Configure is synchronous and safe to call at module scope.
-GoogleSignin.configure({ webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID });
+Google?.GoogleSignin.configure({ webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID });
 
 export default function LoginScreen() {
   const setUser = useAuthStore((s) => s.setUser);
@@ -25,10 +38,14 @@ export default function LoginScreen() {
   const [googleLoading, setGoogleLoading] = useState(false);
 
   async function handleGoogleSignIn() {
+    if (!Google) {
+      Alert.alert('Not available in Expo Go', 'Google Sign-In needs a development build — Expo Go can\'t load this native module. Use `npx expo run:android` or an EAS dev-client build.');
+      return;
+    }
     setGoogleLoading(true);
     try {
-      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-      const response = await GoogleSignin.signIn();
+      await Google.GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      const response = await Google.GoogleSignin.signIn();
       if (response.type === 'cancelled') {
         return; // user backed out of the account picker — not an error
       }
@@ -44,10 +61,10 @@ export default function LoginScreen() {
       router.replace('/(tabs)/dashboard');
     } catch (error) {
       const code = (error as { code?: string }).code;
-      if (code === statusCodes.IN_PROGRESS) {
+      if (code === Google.statusCodes.IN_PROGRESS) {
         return; // a sign-in is already underway — ignore the duplicate tap
       }
-      if (code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+      if (code === Google.statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
         Alert.alert('Google Play Services required', 'Update Google Play Services on this device, then try again.');
         return;
       }

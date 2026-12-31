@@ -11,7 +11,7 @@ import { TaskCard } from '../../src/components/tasks/TaskCard';
 import { Button } from '../../src/components/ui/Button';
 import { EmptyState } from '../../src/components/ui/EmptyState';
 import { dayjs } from '../../src/utils/date';
-import { useTasksQuery } from '../../src/hooks/useTasks';
+import { useTasksQuery, useCompleteTask, useUpdateTask } from '../../src/hooks/useTasks';
 
 function greeting() {
   const h = new Date().getHours();
@@ -38,6 +38,8 @@ export default function DashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const { todayTasks, completedToday, progressPercent, nextTask, overdueTasks, highPriorityTasks, pendingTasks, refetch } = useDashboard();
   const { data: allTasks = [] } = useTasksQuery();
+  const complete = useCompleteTask();
+  const update = useUpdateTask();
 
   async function onRefresh() {
     setRefreshing(true);
@@ -83,6 +85,22 @@ export default function DashboardScreen() {
         <View className="mx-4 mt-5">
           <Text className="font-sans-semibold text-ink dark:text-dark-ink text-sm mb-2">Up Next</Text>
           <TaskCard task={nextTask} />
+          <View className="flex-row gap-2 mt-2">
+            <View className="flex-1">
+              <Button label="Complete" size="sm" onPress={() => complete.mutate(nextTask.id)} />
+            </View>
+            <View className="flex-1">
+              <Button
+                label="Snooze"
+                variant="secondary"
+                size="sm"
+                onPress={() => {
+                  const base = nextTask.dueAt && new Date(nextTask.dueAt).getTime() > Date.now() ? new Date(nextTask.dueAt).getTime() : Date.now();
+                  update.mutate({ id: nextTask.id, dto: { dueAt: new Date(base + 15 * 60_000).toISOString() } });
+                }}
+              />
+            </View>
+          </View>
         </View>
       )}
 
