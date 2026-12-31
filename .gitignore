@@ -1,5 +1,10 @@
 node_modules/
 dist/
+# packages/shared is consumed by other packages via a plain `file:` link, outside
+# any node_modules tree — its "prepare: tsc" script can't reliably resolve tsc on
+# PATH in an isolated CI container (EAS Build), so its compiled output is committed
+# rather than rebuilt on install. Rebuild locally after editing its src/.
+!/packages/shared/dist/
 build/
 .expo/
 .expo-shared/
