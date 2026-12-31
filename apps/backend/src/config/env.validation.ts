@@ -8,7 +8,6 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(16),
   GOOGLE_CLIENT_ID: z.string().optional().default(''),
   GOOGLE_CLIENT_ID_ANDROID: z.string().optional().default(''),
-  GEMINI_API_KEY: z.string().optional().default(''),
 });
 
 export function validateEnv(config: Record<string, unknown>) {

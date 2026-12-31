@@ -23,8 +23,9 @@ const CATEGORY_KEYWORDS: Array<[RegExp, string]> = [
 /**
  * Minimal on-device fallback used only while offline, so the user can still
  * jot down a simple task ("call client at 5pm") without connectivity. Complex
- * or ambiguous messages return null and are queued to be processed by Gemini
- * once the connection returns.
+ * or ambiguous messages return null and are queued to be processed by the
+ * backend's (fully local, no external AI) extraction pipeline once the
+ * connection returns.
  */
 export function tryLocalExtract(message: string): LocalDraftTask | null {
   const trimmed = message.trim();

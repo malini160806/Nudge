@@ -13,10 +13,6 @@ export interface AppConfig {
     clientIdWeb: string;
     clientIdAndroid: string;
   };
-  gemini: {
-    apiKey: string;
-    model: string;
-  };
 }
 
 function required(name: string): string {
@@ -41,9 +37,5 @@ export default (): AppConfig => ({
   google: {
     clientIdWeb: process.env.GOOGLE_CLIENT_ID ?? '',
     clientIdAndroid: process.env.GOOGLE_CLIENT_ID_ANDROID ?? '',
-  },
-  gemini: {
-    apiKey: process.env.GEMINI_API_KEY ?? '',
-    model: process.env.GEMINI_MODEL ?? 'gemini-2.5-flash',
   },
 });

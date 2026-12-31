@@ -57,7 +57,7 @@ export async function runSync() {
     }
 
     // Queued offline chat messages go through /chat/messages (not /sync/push) so
-    // Gemini still processes them once connectivity returns.
+    // the backend's extraction pipeline still processes them once connectivity returns.
     for (const op of chatOps) {
       try {
         const { userMessage, assistantMessages } = await chatApi.sendMessage(op.payload as unknown as ChatRequest);

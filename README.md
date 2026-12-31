@@ -19,19 +19,23 @@ packages/shared Zod schemas, DTOs and enums shared by both apps
 | -------------- | --------------------------------------------------------------------- |
 | Mobile         | Expo (dev client), React Native, TypeScript, NativeWind, Expo Router, Zustand, TanStack Query, Reanimated, Expo SQLite |
 | Backend        | NestJS, TypeScript, PostgreSQL, Prisma ORM, JWT auth, Google OAuth    |
-| AI             | Google Gemini (structured JSON) + chrono-node for deterministic dates, validated end-to-end with Zod |
+| AI             | Fully local — chrono-node + rule-based extraction, no external AI call or API key, validated end-to-end with Zod |
 | Notifications  | Expo Notifications backed by Android AlarmManager (no JS timers)      |
 | Widget         | `react-native-android-widget` — real Android home-screen widgets (small/medium/large) |
 | Deployment     | EAS Build (mobile), Render (API), Supabase Postgres (database)        |
 
 ## Architecture at a glance
 
-**Hybrid AI pipeline** (`apps/backend/src/modules/ai`): a message first goes
-through `LocalExtractionService`, a deterministic chrono-node + regex fast path
-that only fires for simple, single-task, unambiguous English messages. Anything
-it isn't confident about (multiple tasks, recurrence, references to an existing
-task, Tanglish, small talk) falls through to `GeminiService`, which returns
-structured JSON validated against `ExtractionResponseSchema`
+**Fully local extraction pipeline** (`apps/backend/src/modules/ai`): no external
+AI call, no API key, no usage limits. `LocalExtractionService` handles every
+message type with chrono-node + regex rules: single and multi-task creation,
+recurrence ("every day/morning/2 hours/Monday"), reference commands (complete/
+delete/reschedule/priority/reminder-adjust) resolved against recent chat
+history when the message says "it"/"this" instead of naming a task, quick
+query chips (summary/overdue), small talk, and a best-effort Tanglish
+normalization layer for the product spec's code-mixed examples (not
+exhaustive — arbitrary Tanglish phrasing still falls back to "couldn't
+understand"). Output is always validated against `ExtractionResponseSchema`
 (`packages/shared/src/ai-schema.ts`) before anything touches the database.
 `ExtractionPipelineService` then resolves any `referencedTaskQuery` against the
 user's own tasks and asks for clarification when a reference is ambiguous or a
@@ -59,7 +63,6 @@ by cached data in `widgetData.ts` so they still render offline.
 
 - Node.js 20+
 - A PostgreSQL database (Supabase works out of the box — see `apps/backend/.env.example`)
-- A Google Gemini API key
 - A Google OAuth client ID (web + Android)
 - Android Studio or a physical Android device for the dev build, widget and notification testing (widgets and exact alarms are Android-only features)
 
@@ -75,7 +78,7 @@ npm run install:all
 
 ```bash
 cd apps/backend
-cp .env.example .env   # fill in DATABASE_URL, JWT secrets, GOOGLE_CLIENT_ID, GEMINI_API_KEY
+cp .env.example .env   # fill in DATABASE_URL, JWT secrets, GOOGLE_CLIENT_ID*
 npm run prisma:migrate # creates tables from prisma/schema.prisma
 npm run prisma:seed    # default categories
 npm run start:dev      # http://localhost:3000

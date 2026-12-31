@@ -1,16 +1,16 @@
 # Nudge — backend
 
 NestJS API for Nudge: auth (email/password + Google OAuth), task/subtask/category
-CRUD, the hybrid AI extraction pipeline (chrono-node fast path + Gemini,
-validated with Zod), chat conversation storage, reminder scheduling data,
-devices, and offline sync. See the [root README](../../README.md) for the
-overall architecture and the [Prisma schema](./prisma/schema.prisma) for the
-data model.
+CRUD, a fully local natural-language extraction pipeline (chrono-node + rules,
+no external AI call, no API key, validated with Zod), chat conversation
+storage, reminder scheduling data, devices, and offline sync. See the
+[root README](../../README.md) for the overall architecture and the
+[Prisma schema](./prisma/schema.prisma) for the data model.
 
 ## Project setup
 
 ```bash
-cp .env.example .env    # DATABASE_URL, JWT secrets, GOOGLE_CLIENT_ID*, GEMINI_API_KEY
+cp .env.example .env    # DATABASE_URL, JWT secrets, GOOGLE_CLIENT_ID*
 npm install
 npm run prisma:migrate  # applies migrations, generates the Prisma client
 npm run prisma:seed     # default categories (Personal, Work, Academic, ...)
@@ -42,23 +42,24 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
-`src/modules/ai/local-extraction.service.spec.ts` runs the deterministic
-chrono-node fast path against 100+ messages (plain English, spelling
-mistakes, abbreviations, Tanglish, multi-task and recurring phrasing) to make
-sure it either extracts a clean task or safely defers to Gemini — never
-throws, never fabricates a bad date.
+`src/modules/ai/local-extraction.service.spec.ts` covers the fully local
+extraction engine — single/multi-task creation, recurrence, reference
+commands (complete/delete/reschedule/priority/reminder-adjust), conversational
+replies, query chips, and a large corpus of plain English, spelling mistakes,
+abbreviations and Tanglish phrasing — asserting it never throws and never
+fabricates a bad date.
 
 ## API modules
 
 | Module | Responsibility |
 | --- | --- |
 | `auth` | JWT access/refresh tokens, Google OAuth `idToken` verification, auth guard |
-| `tasks` | CRUD, status transitions, overdue calculation, candidate search for AI reference resolution |
+| `tasks` | CRUD, status transitions, overdue calculation, candidate search for reference resolution |
 | `categories` | Default + custom categories |
 | `reminders` | Reminder records tied to tasks/devices (actual OS scheduling happens on-device) |
 | `recurrence` | Recurrence rule evaluation for recurring tasks |
 | `chat` | Conversation + message persistence, idempotent by `clientMessageId` |
-| `ai` | `LocalExtractionService` → `GeminiService` → `ExtractionPipelineService` → `TaskExecutorService` |
+| `ai` | `LocalExtractionService` (fully local, no external AI) → `ExtractionPipelineService` → `TaskExecutorService` |
 | `devices` | Push tokens, exact-alarm/notification permission state per device |
 | `sync` | Offline operation log with idempotency keys for mobile sync |
 
