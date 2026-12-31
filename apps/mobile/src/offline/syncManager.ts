@@ -2,10 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { syncQueueRepository } from '../db/syncQueueRepository';
 import { taskRepository } from '../db/taskRepository';
 import { chatRepository } from '../db/chatRepository';
+import { kvMetaRepository } from '../db/kvMetaRepository';
 import { syncApi } from '../api/sync';
 import { chatApi } from '../api/chat';
 import { tasksApi } from '../api/tasks';
 import { syncTaskNotifications } from '../notifications/scheduler';
+import { backfillChatHistory } from './chatBackfill';
+import { offlineStubId } from './offlineStub';
 import type { ChatRequest } from '@nudge/shared';
 
 const LAST_SYNCED_KEY = 'nudge.lastSyncedAt';
@@ -62,6 +65,11 @@ export async function runSync() {
       try {
         const { userMessage, assistantMessages } = await chatApi.sendMessage(op.payload as unknown as ChatRequest);
         await chatRepository.upsert(userMessage);
+        // Replaces the local-only "I'm offline..." placeholder now that the
+        // real reply (from actual extraction) is here — otherwise both would
+        // sit in the list once reconnected, looking like a duplicate reply.
+        // (op.idempotencyKey is this op's clientMessageId — see useChat's handleOffline.)
+        await chatRepository.removeLocalOnly(offlineStubId(op.idempotencyKey));
         for (const msg of assistantMessages) {
           await chatRepository.upsert(msg);
           const taskId = (msg.metadata as { taskId?: string } | null)?.taskId;
@@ -88,11 +96,34 @@ export async function runSync() {
         await syncTaskNotifications(task);
       }
     }
+    // Incremental catch-up (edits, deletions, and messages from other
+    // devices) since the last sync. Empty on the very first sync — see
+    // SyncService.pull — so full history restoration below never races it.
+    await chatRepository.upsertMany(pulled.chatMessages);
 
     await AsyncStorage.setItem(LAST_SYNCED_KEY, pulled.serverTime);
+
+    // One-time full history restore (fresh install, or a second device that
+    // has never synced this conversation before). A cheap local no-op on
+    // every later call once it has completed.
+    try {
+      const conversation = await chatApi.getConversation();
+      await backfillChatHistory(conversation.id);
+    } catch {
+      // Offline, or a transient failure — picked up again on the next sync pass.
+    }
   } finally {
     syncing = false;
   }
+}
+
+/** Clears every local trace of the signed-out account's data, so the next signed-in user never sees it. */
+export async function resetLocalDataForLogout() {
+  await taskRepository.clear();
+  await chatRepository.clear();
+  await syncQueueRepository.clear();
+  await kvMetaRepository.clear();
+  await AsyncStorage.multiRemove([LAST_SYNCED_KEY]);
 }
 
 export { getDeviceId };

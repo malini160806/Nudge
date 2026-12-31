@@ -34,6 +34,7 @@ export default function ChatScreen() {
   async function handleSend() {
     if (!text.trim()) return;
     const value = text.trim();
+    const quoted = replyTo;
     setText('');
     setReplyTo(null);
 
@@ -45,7 +46,11 @@ export default function ChatScreen() {
       return;
     }
 
-    sendMessage.mutate(value);
+    if (quoted) {
+      sendMessage.mutate({ text: value, quotedMessageId: quoted.id, quotedContent: quoted.content });
+    } else {
+      sendMessage.mutate(value);
+    }
   }
 
   function handleLongPressUserMessage(message: ChatMessageDto) {

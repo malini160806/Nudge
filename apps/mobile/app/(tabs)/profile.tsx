@@ -2,10 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { View, Text, ScrollView, Switch, Pressable, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { AlarmClock, Bell, LogOut, Moon, User } from 'lucide-react-native';
 import { useAuthStore } from '../../src/store/authStore';
 import { useSettingsStore } from '../../src/store/settingsStore';
 import { authApi } from '../../src/api/auth';
+import { resetLocalDataForLogout } from '../../src/offline/syncManager';
 import { getExactAlarmStatus, requestExactAlarmPermission, ensureNotificationPermission } from '../../src/notifications/permissions';
 import { Button } from '../../src/components/ui/Button';
 
@@ -23,6 +25,7 @@ function Row({ icon: Icon, label, right }: { icon: typeof Bell; label: string; r
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
   const { theme, setTheme, exactAlarmsGranted, notificationsGranted, setPermissions } = useSettingsStore();
@@ -39,6 +42,15 @@ export default function ProfileScreen() {
     setLoading(true);
     try {
       await authApi.logout();
+      // Order matters: wipe the local SQLite cache and sync bookkeeping, then
+      // drop every cached/in-flight query, THEN flip the signed-in user —
+      // otherwise a screen still mounted on the old `user` could refetch and
+      // repopulate a query cache entry a beat before it's cleared. Without
+      // this, the next signed-in account on this device could briefly see
+      // (or, for queued-but-unsent chat messages, actually send as itself)
+      // the previous account's data.
+      await resetLocalDataForLogout();
+      queryClient.clear();
       setUser(null);
       router.replace('/auth/login');
     } finally {

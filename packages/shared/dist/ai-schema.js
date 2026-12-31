@@ -77,4 +77,6 @@ exports.ChatRequestSchema = zod_1.z.object({
     timezone: zod_1.z.string().min(1),
     localIsoDateTime: zod_1.z.string().datetime(),
     conversationId: zod_1.z.string().uuid().optional(),
+    /** Id of the message the user swiped to reply to, if any. */
+    quotedMessageId: zod_1.z.string().uuid().nullable().optional(),
 });

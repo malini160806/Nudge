@@ -75,14 +75,31 @@ export class SyncService {
   async pull(userId: string, since: string | null) {
     const sinceDate = since ? new Date(since) : new Date(0);
 
-    const [tasks, categories] = await Promise.all([
+    const [tasks, categories, chatMessages] = await Promise.all([
       this.prisma.task.findMany({
         where: { userId, updatedAt: { gt: sinceDate } },
         include: { subtasks: true, reminders: true, category: true },
       }),
       this.prisma.category.findMany({ where: { OR: [{ userId: null }, { userId }] } }),
+      // Includes soft-deleted and edited rows (not just new ones) so edits and
+      // deletions propagate to every other device, not only brand-new messages.
+      // Never filtered through extraction — this is a plain read for merging
+      // into local SQLite, so restoring history can never re-trigger AI
+      // extraction or recreate tasks.
+      //
+      // On the very first sync (`since` absent) this deliberately returns
+      // nothing: pulling a user's entire chat history in one unbounded,
+      // unpaginated response would defeat cursor-based pagination. First-time
+      // (and fresh-install) history restoration instead goes through
+      // GET /chat/conversations/:id/messages, which IS cursor-paginated.
+      since
+        ? this.prisma.chatMessage.findMany({
+            where: { userId, updatedAt: { gt: sinceDate } },
+            orderBy: { createdAt: 'asc' },
+          })
+        : Promise.resolve([]),
     ]);
 
-    return { tasks, categories, serverTime: new Date().toISOString() };
+    return { tasks, categories, chatMessages, serverTime: new Date().toISOString() };
   }
 }

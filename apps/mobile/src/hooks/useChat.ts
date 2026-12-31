@@ -9,6 +9,7 @@ import { taskRepository } from '../db/taskRepository';
 import { tasksApi } from '../api/tasks';
 import { syncTaskNotifications } from '../notifications/scheduler';
 import { tryLocalExtract } from '../offline/localExtraction';
+import { offlineStubId } from '../offline/offlineStub';
 import { useAuthStore } from '../store/authStore';
 import { TASKS_QUERY_KEY } from './useTasks';
 
@@ -49,8 +50,11 @@ export function useSendMessage(conversationId: string | undefined) {
   }, [queryClient, conversationId]);
 
   return useMutation({
-    mutationFn: async (text: string) => {
+    mutationFn: async (input: string | { text: string; quotedMessageId?: string; quotedContent?: string }) => {
       if (!conversationId) throw new Error('No active conversation');
+      const text = typeof input === 'string' ? input : input.text;
+      const quotedMessageId = typeof input === 'string' ? undefined : input.quotedMessageId;
+      const quotedContent = typeof input === 'string' ? undefined : input.quotedContent;
 
       const clientMessageId = crypto.randomUUID();
       const now = new Date().toISOString();
@@ -65,6 +69,8 @@ export function useSendMessage(conversationId: string | undefined) {
         metadata: null,
         clientMessageId,
         replyToMessageId: null,
+        quotedMessageId: quotedMessageId ?? null,
+        quotedContent: quotedContent ?? null,
         isEdited: false,
         isDeleted: false,
         createdAt: now,
@@ -85,6 +91,7 @@ export function useSendMessage(conversationId: string | undefined) {
           timezone,
           localIsoDateTime: now,
           conversationId,
+          quotedMessageId,
         };
         const { userMessage: serverUser, assistantMessages } = await chatApi.sendMessage(payload);
         await chatRepository.upsert(serverUser);
@@ -160,6 +167,8 @@ export function useSendMessage(conversationId: string | undefined) {
           metadata: { taskId },
           clientMessageId: null,
           replyToMessageId: clientMessageId,
+          quotedMessageId: null,
+          quotedContent: null,
           isEdited: false,
           isDeleted: false,
           createdAt: now,
@@ -179,7 +188,10 @@ export function useSendMessage(conversationId: string | undefined) {
 
       await chatRepository.upsert(
         {
-          id: crypto.randomUUID(),
+          // Deterministic (not random) so syncManager can find and remove this
+          // placeholder once the real reply arrives, instead of leaving it
+          // sitting next to the real reply as a duplicate once reconnected.
+          id: offlineStubId(clientMessageId),
           conversationId: convId,
           userId: '',
           role: 'ASSISTANT',
@@ -188,6 +200,8 @@ export function useSendMessage(conversationId: string | undefined) {
           metadata: null,
           clientMessageId: null,
           replyToMessageId: clientMessageId,
+          quotedMessageId: null,
+          quotedContent: null,
           isEdited: false,
           isDeleted: false,
           createdAt: now,

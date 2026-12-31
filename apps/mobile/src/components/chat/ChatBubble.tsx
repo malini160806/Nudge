@@ -31,6 +31,13 @@ export function ChatBubble({ message, onQuickReply }: ChatBubbleProps) {
         }`}
         style={{ shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } }}
       >
+        {message.quotedContent && (
+          <View className="border-l-2 border-primary/50 pl-2 mb-1.5">
+            <Text numberOfLines={2} className="text-xs text-muted dark:text-dark-muted">
+              {message.quotedContent}
+            </Text>
+          </View>
+        )}
         <Text className="text-ink dark:text-dark-ink text-[15px] leading-5">{message.content}</Text>
       </View>
       <View className="flex-row items-center gap-1 mt-0.5 px-1">

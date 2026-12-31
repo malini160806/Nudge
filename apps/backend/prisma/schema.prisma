@@ -275,6 +275,8 @@ model ChatMessage {
 
   clientMessageId  String?     @unique // idempotency key from the client, prevents duplicate sends on retry
   replyToMessageId String?
+  quotedMessageId  String?     // user-initiated swipe-to-reply target (distinct from replyToMessageId)
+  quotedContent    String?     // snapshot of the quoted message's content at reply time
   isEdited         Boolean     @default(false)
   isDeleted        Boolean     @default(false)
 

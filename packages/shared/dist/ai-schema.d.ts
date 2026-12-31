@@ -163,5 +163,6 @@ export declare const ChatRequestSchema: z.ZodObject<{
     timezone: z.ZodString;
     localIsoDateTime: z.ZodString;
     conversationId: z.ZodOptional<z.ZodString>;
+    quotedMessageId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
 }, z.core.$strip>;
 export type ChatRequest = z.infer<typeof ChatRequestSchema>;

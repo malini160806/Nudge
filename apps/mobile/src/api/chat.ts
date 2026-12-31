@@ -11,6 +11,8 @@ export interface ChatMessageDto {
   metadata: Record<string, unknown> | null;
   clientMessageId: string | null;
   replyToMessageId: string | null;
+  quotedMessageId: string | null;
+  quotedContent: string | null;
   isEdited: boolean;
   isDeleted: boolean;
   createdAt: string;

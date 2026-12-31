@@ -1,5 +1,6 @@
 import { api } from './client';
 import type { TaskDto } from '@nudge/shared';
+import type { ChatMessageDto } from './chat';
 
 export interface SyncPushOperation {
   id: string;
@@ -18,5 +19,6 @@ export const syncApi = {
       deviceId,
       lastSyncedAt,
     }),
-  pull: (since: string | null) => api.get<{ tasks: TaskDto[]; categories: unknown[]; serverTime: string }>('/sync/pull', { since: since ?? undefined }),
+  pull: (since: string | null) =>
+    api.get<{ tasks: TaskDto[]; categories: unknown[]; chatMessages: ChatMessageDto[]; serverTime: string }>('/sync/pull', { since: since ?? undefined }),
 };

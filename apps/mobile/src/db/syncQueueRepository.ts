@@ -45,4 +45,9 @@ export const syncQueueRepository = {
   async remove(idempotencyKey: string) {
     await db.runAsync('DELETE FROM sync_queue WHERE idempotencyKey = ?', [idempotencyKey]);
   },
+
+  /** Drops any queued-but-unsent operations — used on logout so they never get flushed under the next signed-in account. */
+  async clear() {
+    await db.runAsync('DELETE FROM sync_queue');
+  },
 };

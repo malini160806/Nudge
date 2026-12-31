@@ -88,5 +88,7 @@ export const ChatRequestSchema = z.object({
   timezone: z.string().min(1),
   localIsoDateTime: z.string().datetime(),
   conversationId: z.string().uuid().optional(),
+  /** Id of the message the user swiped to reply to, if any. */
+  quotedMessageId: z.string().uuid().nullable().optional(),
 });
 export type ChatRequest = z.infer<typeof ChatRequestSchema>;

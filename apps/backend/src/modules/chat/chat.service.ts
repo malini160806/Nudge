@@ -46,6 +46,10 @@ export class ChatService {
       return { userMessage: existingUserMessage, assistantMessages };
     }
 
+    const quoted = dto.quotedMessageId
+      ? await this.prisma.chatMessage.findFirst({ where: { id: dto.quotedMessageId, conversationId: conversation.id } })
+      : null;
+
     const userMessage = await this.prisma.chatMessage.create({
       data: {
         conversationId: conversation.id,
@@ -54,6 +58,8 @@ export class ChatService {
         type: 'TEXT',
         content: dto.message,
         clientMessageId: dto.clientMessageId,
+        quotedMessageId: quoted?.id,
+        quotedContent: quoted?.content,
       },
     });
 

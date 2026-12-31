@@ -42,6 +42,8 @@ export async function initDatabase() {
       content TEXT NOT NULL,
       metadataJson TEXT,
       clientMessageId TEXT,
+      quotedMessageId TEXT,
+      quotedContent TEXT,
       isEdited INTEGER NOT NULL DEFAULT 0,
       isDeleted INTEGER NOT NULL DEFAULT 0,
       createdAt TEXT NOT NULL,
@@ -64,6 +66,15 @@ export async function initDatabase() {
       value TEXT
     );
   `);
+
+  // Best-effort migration for installs whose chat_messages table predates these columns.
+  for (const column of ['quotedMessageId TEXT', 'quotedContent TEXT']) {
+    try {
+      await db.execAsync(`ALTER TABLE chat_messages ADD COLUMN ${column}`);
+    } catch {
+      // Column already exists — ignore.
+    }
+  }
 }
 
 export { db };
